@@ -1,0 +1,63 @@
+name: Component analysis
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sca-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sca:
+    name: SCA Quality Gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout current revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build, test, inventory and analyse
+        shell: pwsh
+        run: ./ci/Invoke-Ci.ps1
+      - name: Preserve evidence on success or failure
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sca-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ci-results/
+          if-no-files-found: error
+          retention-days: 30
+
+  delivery:
+    name: Deliver verified bundle
+    needs: sca
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Retrieve this run's evidence
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: sca-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: verified-bundle
+      - name: Validate gate provenance
+        shell: pwsh
+        run: |
+          $s = Get-Content verified-bundle/ci-summary.json -Raw | ConvertFrom-Json
+          if ($s.status -ne 'passed' -or $s.exitCode -ne 0 -or $s.sha -ne $env:GITHUB_SHA -or $s.runId -ne $env:GITHUB_RUN_ID -or $s.attempt -ne $env:GITHUB_RUN_ATTEMPT) { throw 'Gate provenance mismatch' }
+          if (-not (Test-Path verified-bundle/application.jar)) { throw 'Application missing' }
+      - name: Store the verified delivery bundle without rebuilding
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: verified-delivery-${{ github.sha }}-${{ github.run_attempt }}
+          path: verified-bundle/
+          if-no-files-found: error
+          retention-days: 30

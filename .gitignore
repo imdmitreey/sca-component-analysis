@@ -1,0 +1,12 @@
+**/target/
+student-results/
+ci-results/
+.launcher.lock
+*.tar
+*.tar.gz
+*.zip
+.env
+.env.*
+*.pem
+*.key
+**/__pycache__/
