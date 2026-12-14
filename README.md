@@ -9,3 +9,5 @@ Runtime dependencies are inventoried and scanned. Passing the Critical threshold
 See [CI setup](ci/README.md), [algorithm](ci/Алгоритм.md), [operating procedure](ci/Регламент_SCA.md) and [acceptance plan](ci/Приемка_CI.md).
 
 The thesis PDF, personal documents and historical workstation logs are not included. Hosted CI and branch protection are not claimed verified until actual run records exist.
+
+CI acceptance: this branch first verifies that the unchanged vulnerable dependency blocks merging, then applies the dependency correction.
